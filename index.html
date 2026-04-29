@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PPTX 媒体压缩工具</title>
+    <link rel="stylesheet" href="./src/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>PPTX 媒体压缩工具</h1>
+        </header>
+
+        <main class="main">
+            <section class="file-select-section" id="fileSelectSection">
+                <div class="drop-zone" id="dropZone">
+                    <p class="drop-text">拖拽 PPTX 或视频文件到此处</p>
+                    <p class="or-text">或</p>
+                    <button class="select-btn" id="selectBtn">选择文件</button>
+                    <input type="file" id="fileInput" accept=".pptx,.mp4,.mov,.avi,.mkv,.wmv,.webm,.gif" hidden>
+                </div>
+            </section>
+
+            <section class="compression-section hidden" id="compressionSection">
+                <div class="file-info" id="fileInfo"></div>
+                
+                <div class="compression-controls">
+                    <h3>选择压缩档位</h3>
+                    <div class="mode-selector">
+                        <label class="mode-option">
+                            <input type="radio" name="compressionMode" value="normal" checked>
+                            <div class="mode-card">
+                                <h4>普通压缩</h4>
+                                <p>快速压缩大文件，适合大多数场景</p>
+                                <ul>
+                                    <li>图片：跳过 &lt; 100KB 或低分辨率文件</li>
+                                    <li>视频：仅处理 &gt; 3MB 的文件</li>
+                                    <li>目标：整体缩小 30-50%</li>
+                                </ul>
+                                <span class="mode-badge">推荐</span>
+                            </div>
+                        </label>
+                        <label class="mode-option">
+                            <input type="radio" name="compressionMode" value="extreme">
+                            <div class="mode-card">
+                                <h4>极限压缩</h4>
+                                <p>更激进的压缩策略</p>
+                                <ul>
+                                    <li>图片：全部压缩（&gt; 10KB）</li>
+                                    <li>视频：全部压缩（&gt; 500KB）</li>
+                                    <li>目标：整体缩小 50-80%</li>
+                                </ul>
+                                <span class="mode-badge">耗时较长</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <button class="compress-btn" id="compressBtn">开始压缩</button>
+                    
+                    <div class="progress-container hidden" id="progressContainer">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                        <p class="progress-text" id="progressText">准备中...</p>
+                    </div>
+                </div>
+
+                <details class="details-section" id="detailsSection">
+                    <summary>查看媒体资源详情（可选）</summary>
+                    <div class="media-list-wrapper">
+                        <div class="summary-info" id="summaryInfo"></div>
+                        <div class="hardware-info" id="hardwareInfo"></div>
+                        <table class="media-table" id="mediaTable">
+                            <thead>
+                                <tr>
+                                    <th>文件名</th>
+                                    <th>类型</th>
+                                    <th>压缩前大小</th>
+                                    <th>分辨率/时长</th>
+                                    <th>状态</th>
+                                    <th>压缩后大小</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mediaTableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+
+            <section class="result-section hidden" id="resultSection">
+                <div class="result-summary" id="resultSummary"></div>
+
+                <div class="action-buttons">
+                    <button class="download-btn" id="downloadBtn">下载压缩后的文件</button>
+                    <button class="reset-btn" id="resetBtn">处理新文件</button>
+                </div>
+
+                <details class="details-section result-details" id="resultDetailsSection">
+                    <summary>查看压缩详情报告</summary>
+                    <div class="media-list-wrapper">
+                        <div class="summary-info" id="resultSummaryInfo"></div>
+                        <table class="media-table" id="resultMediaTable">
+                            <thead>
+                                <tr>
+                                    <th>文件名</th>
+                                    <th>类型</th>
+                                    <th>压缩前大小</th>
+                                    <th>分辨率/时长</th>
+                                    <th>处理结果</th>
+                                    <th>压缩后大小</th>
+                                </tr>
+                            </thead>
+                            <tbody id="resultMediaTableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>PPTX 媒体压缩工具 | 浏览器本地处理 | 不上传任何数据</p>
+        </footer>
+    </div>
+
+    <script type="module" src="./src/js/main.js"></script>
+</body>
+</html>
