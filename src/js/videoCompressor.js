@@ -1,8 +1,30 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
+import { formatBytes } from './utils.js';
 
 const ffmpegInstances = new Map();
+const ffmpegPool = [];
+const MAX_POOL_SIZE = 4;
 let instanceCounter = 0;
+let ffmpegLoadPromise = null;
+
+async function loadFFmpegCore() {
+    if (ffmpegLoadPromise) return ffmpegLoadPromise;
+    
+    ffmpegLoadPromise = (async () => {
+        const ffmpeg = new FFmpeg();
+        const baseURL = '/ffmpeg';
+        
+        await ffmpeg.load({
+            coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+            wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+        });
+        
+        return ffmpeg;
+    })();
+    
+    return ffmpegLoadPromise;
+}
 
 export async function getFFmpeg(instanceId = 'default') {
     if (ffmpegInstances.has(instanceId)) {
@@ -12,16 +34,24 @@ export async function getFFmpeg(instanceId = 'default') {
         }
     }
     
-    const ffmpeg = new FFmpeg();
-    const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
-    
-    await ffmpeg.load({
-        coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
-        wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
-    });
-    
+    const ffmpeg = await loadFFmpegCore();
     ffmpegInstances.set(instanceId, { ffmpeg, loaded: true });
     return ffmpeg;
+}
+
+export async function getFFmpegFromPool() {
+    if (ffmpegPool.length > 0) {
+        return ffmpegPool.pop();
+    }
+    return await loadFFmpegCore();
+}
+
+export function returnFFmpegToPool(ffmpeg) {
+    if (ffmpegPool.length < MAX_POOL_SIZE) {
+        ffmpegPool.push(ffmpeg);
+    } else {
+        ffmpeg.terminate().catch(() => {});
+    }
 }
 
 export function createFFmpegInstance() {
@@ -32,10 +62,8 @@ export function createFFmpegInstance() {
 
 export async function cleanupFFmpeg(instanceId) {
     if (ffmpegInstances.has(instanceId)) {
-        try {
-            const instance = ffmpegInstances.get(instanceId);
-            await instance.ffmpeg.terminate();
-        } catch (e) {}
+        const instance = ffmpegInstances.get(instanceId);
+        returnFFmpegToPool(instance.ffmpeg);
         ffmpegInstances.delete(instanceId);
     }
 }
@@ -154,15 +182,4 @@ export function getVideoCompressionAdvice(file, mode) {
 
 export function checkSharedArrayBufferSupport() {
     return typeof SharedArrayBuffer !== 'undefined';
-}
-
-function formatBytes(bytes) {
-    if (bytes === 0) return '0 B';
-    if (bytes === null || bytes === undefined) return '-';
-    
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }

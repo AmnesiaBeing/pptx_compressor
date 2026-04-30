@@ -1,54 +1,81 @@
+import { formatBytes } from './utils.js';
+
 const MAX_LONG_EDGE = 1600;
 const JPEG_QUALITY = 0.85;
-const MIN_COMPRESS_SIZE_NORMAL = 100 * 1024; // 普通模式：100KB以下不压缩
-const MIN_COMPRESS_SIZE_EXTREME = 10 * 1024;  // 极限模式：10KB以下不压缩
+const MIN_COMPRESS_SIZE_NORMAL = 100 * 1024;
+const MIN_COMPRESS_SIZE_EXTREME = 10 * 1024;
+
+const canvasPool = [];
+const MAX_CANVAS_POOL_SIZE = 3;
+
+function getCanvas(width, height) {
+    let canvas = canvasPool.pop();
+    if (!canvas) {
+        canvas = document.createElement('canvas');
+    }
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+}
+
+function releaseCanvas(canvas) {
+    if (canvasPool.length < MAX_CANVAS_POOL_SIZE) {
+        canvasPool.push(canvas);
+    }
+}
 
 export async function compressImage(blob, fileName) {
     const img = await createImageBitmap(blob);
     let width = img.width;
     let height = img.height;
     
-    const maxLongEdge = MAX_LONG_EDGE;
-    if (Math.max(width, height) > maxLongEdge) {
-        if (width >= height) {
-            height = Math.round(height * maxLongEdge / width);
-            width = maxLongEdge;
-        } else {
-            width = Math.round(width * maxLongEdge / height);
-            height = maxLongEdge;
+    try {
+        const maxLongEdge = MAX_LONG_EDGE;
+        if (Math.max(width, height) > maxLongEdge) {
+            if (width >= height) {
+                height = Math.round(height * maxLongEdge / width);
+                width = maxLongEdge;
+            } else {
+                width = Math.round(width * maxLongEdge / height);
+                height = maxLongEdge;
+            }
         }
-    }
-    
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, width, height);
-    
-    let outputBlob, outputType;
-    const extension = fileName.split('.').pop().toLowerCase();
-    
-    if (extension === 'png') {
-        const hasAlpha = await checkTransparency(blob);
-        if (!hasAlpha) {
-            outputBlob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
-            outputType = 'jpeg';
-        } else {
-            outputBlob = await canvasToBlob(canvas, 'image/png');
-            outputType = 'png';
+        
+        const canvas = getCanvas(width, height);
+        try {
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            
+            let outputBlob, outputType;
+            const extension = fileName.split('.').pop().toLowerCase();
+            
+            if (extension === 'png') {
+                const hasAlpha = await checkTransparency(blob);
+                if (!hasAlpha) {
+                    outputBlob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
+                    outputType = 'jpeg';
+                } else {
+                    outputBlob = await canvasToBlob(canvas, 'image/png');
+                    outputType = 'png';
+                }
+            } else if (extension === 'jpg' || extension === 'jpeg') {
+                outputBlob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
+                outputType = 'jpeg';
+            } else if (extension === 'bmp' || extension === 'tiff' || extension === 'tif') {
+                outputBlob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
+                outputType = 'jpeg';
+            } else {
+                outputBlob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
+                outputType = 'jpeg';
+            }
+            
+            return { blob: outputBlob, extension: outputType };
+        } finally {
+            releaseCanvas(canvas);
         }
-    } else if (extension === 'jpg' || extension === 'jpeg') {
-        outputBlob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
-        outputType = 'jpeg';
-    } else if (extension === 'bmp' || extension === 'tiff' || extension === 'tif') {
-        outputBlob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
-        outputType = 'jpeg';
-    } else {
-        outputBlob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
-        outputType = 'jpeg';
+    } finally {
+        img.close();
     }
-    
-    return { blob: outputBlob, extension: outputType };
 }
 
 function canvasToBlob(canvas, type, quality) {
@@ -63,21 +90,26 @@ async function checkTransparency(blob) {
     try {
         if (blob.type === 'image/png') {
             const img = await createImageBitmap(blob);
-            const canvas = document.createElement('canvas');
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0);
-            
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const data = imageData.data;
-            
-            for (let i = 3; i < data.length; i += 4) {
-                if (data[i] < 255) {
-                    return true;
+            try {
+                const canvas = document.createElement('canvas');
+                const sampleSize = 100;
+                canvas.width = sampleSize;
+                canvas.height = sampleSize;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, sampleSize, sampleSize);
+                
+                const imageData = ctx.getImageData(0, 0, sampleSize, sampleSize);
+                const data = imageData.data;
+                
+                for (let i = 3; i < data.length; i += 4 * 10) {
+                    if (data[i] < 255) {
+                        return true;
+                    }
                 }
+                return false;
+            } finally {
+                img.close();
             }
-            return false;
         }
         return false;
     } catch (e) {
@@ -89,11 +121,15 @@ async function checkTransparency(blob) {
 export async function getImageInfo(blob, fileName) {
     try {
         const img = await createImageBitmap(blob);
-        return {
-            width: img.width,
-            height: img.height,
-            longEdge: Math.max(img.width, img.height)
-        };
+        try {
+            return {
+                width: img.width,
+                height: img.height,
+                longEdge: Math.max(img.width, img.height)
+            };
+        } finally {
+            img.close();
+        }
     } catch (e) {
         return { width: 0, height: 0, longEdge: 0 };
     }
@@ -156,15 +192,4 @@ export function getCompressionAdvice(file, mode) {
     } else {
         return '压缩并转JPEG';
     }
-}
-
-function formatBytes(bytes) {
-    if (bytes === 0) return '0 B';
-    if (bytes === null || bytes === undefined) return '-';
-    
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }

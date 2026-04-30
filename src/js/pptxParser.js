@@ -42,7 +42,7 @@ export async function parsePptx(file) {
 }
 
 export async function extractMediaBlobs(zip, mediaFiles) {
-    for (const file of mediaFiles) {
+    const promises = mediaFiles.map(async (file) => {
         const zipEntry = zip.file(file.path);
         if (zipEntry) {
             file.blob = await zipEntry.async('blob');
@@ -50,6 +50,7 @@ export async function extractMediaBlobs(zip, mediaFiles) {
                 file.originalSize = file.blob.size;
             }
         }
-    }
+    });
+    await Promise.all(promises);
     return mediaFiles;
 }

@@ -2,10 +2,12 @@ import { parsePptx, extractMediaBlobs } from './pptxParser.js';
 import { compressImage, needsCompression, getCompressionAdvice, getImageInfo } from './imageCompressor.js';
 import { compressVideo, needsVideoCompression, getVideoCompressionAdvice, checkSharedArrayBufferSupport, createFFmpegInstance, cleanupFFmpeg } from './videoCompressor.js';
 import { replaceMediaInZip, generatePptx, downloadFile } from './pptxPacker.js';
-import { formatBytes, getFileTypeLabel } from './utils.js';
+import { formatBytes, getFileTypeLabel, escapeHtml } from './utils.js';
 import { detectHardware, formatHardwareInfo } from './hardware.js';
 
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'avi', 'mkv', 'wmv', 'webm', 'gif'];
+const MAX_PPTX_SIZE = 500 * 1024 * 1024; // 500MB
+const MAX_VIDEO_SIZE = 200 * 1024 * 1024; // 200MB
 
 class PPTXCompressor {
     constructor() {
@@ -89,8 +91,16 @@ class PPTXCompressor {
         const ext = file.name.split('.').pop().toLowerCase();
         
         if (ext === 'pptx') {
+            if (file.size > MAX_PPTX_SIZE) {
+                alert(`PPTX 文件过大，最大支持 ${formatBytes(MAX_PPTX_SIZE)}`);
+                return;
+            }
             this.processPptx(file);
         } else if (VIDEO_EXTENSIONS.includes(ext)) {
+            if (file.size > MAX_VIDEO_SIZE) {
+                alert(`视频文件过大，最大支持 ${formatBytes(MAX_VIDEO_SIZE)}`);
+                return;
+            }
             this.processVideoFile(file);
         } else {
             alert('请选择 PPTX 或视频文件（MP4/MOV/AVI/MKV/WMV/WebM/GIF）');
@@ -228,7 +238,7 @@ class PPTXCompressor {
             }
             
             this.fileInfo.innerHTML = `
-                <h3>${this.originalFileName}</h3>
+                <h3>${escapeHtml(this.originalFileName)}</h3>
                 <p>文件大小：<strong>${formatBytes(totalSize)}</strong></p>
                 ${infoText ? `<p>${infoText}</p>` : ''}
             `;
@@ -301,12 +311,12 @@ class PPTXCompressor {
             }
             
             row.innerHTML = `
-                <td>${file.fileName}</td>
+                <td>${escapeHtml(file.fileName)}</td>
                 <td>${getFileTypeLabel(file.extension)}</td>
                 <td>${formatBytes(file.originalSize)}</td>
                 <td>${infoColumn}</td>
                 <td>${file.needsCompression ? '待处理' : file.skipReason}</td>
-                <td class="compressed-size" data-filename="${file.fileName}">-</td>
+                <td class="compressed-size" data-filename="${escapeHtml(file.fileName)}">-</td>
             `;
             this.mediaTableBody.appendChild(row);
         }
@@ -447,6 +457,7 @@ class PPTXCompressor {
                 file.compressedBlob = result.blob;
                 file.compressedSize = result.blob.size;
                 file.status = 'success';
+                file.blob = null;
             } else {
                 file.compressedBlob = file.blob;
                 file.compressedSize = file.originalSize;
@@ -469,6 +480,7 @@ class PPTXCompressor {
                 file.compressedBlob = result.blob;
                 file.compressedSize = result.blob.size;
                 file.status = 'success';
+                file.blob = null;
             } else {
                 file.compressedBlob = file.blob;
                 file.compressedSize = file.originalSize;
@@ -490,7 +502,7 @@ class PPTXCompressor {
     }
     
     updateCompressedSize(file) {
-        const cell = this.mediaTableBody.querySelector(`[data-filename="${file.fileName}"]`);
+        const cell = this.mediaTableBody.querySelector(`[data-filename="${escapeHtml(file.fileName)}"]`);
         if (cell) {
             if (file.status === 'error') {
                 cell.textContent = '失败，使用原文件';
@@ -608,7 +620,7 @@ class PPTXCompressor {
                 formatBytes(file.compressedSize) : '-';
             
             row.innerHTML = `
-                <td>${file.fileName}</td>
+                <td>${escapeHtml(file.fileName)}</td>
                 <td>${getFileTypeLabel(file.extension)}</td>
                 <td>${formatBytes(file.originalSize)}</td>
                 <td>${infoColumn}</td>
@@ -626,6 +638,11 @@ class PPTXCompressor {
     }
     
     reset() {
+        this.mediaFiles.forEach(file => {
+            file.blob = null;
+            file.compressedBlob = null;
+        });
+        
         this.zip = null;
         this.mediaFiles = [];
         this.originalFileName = '';
