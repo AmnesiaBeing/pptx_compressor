@@ -49,6 +49,18 @@ npm run build
 npm run preview
 ```
 
+### Tauri 开发模式
+
+```bash
+npm run tauri:dev
+```
+
+### Tauri 构建生产版本
+
+```bash
+npm run tauri:build
+```
+
 ### 运行测试
 
 ```bash
