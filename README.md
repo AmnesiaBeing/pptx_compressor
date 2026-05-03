@@ -93,6 +93,18 @@ pptx_compressor/
 - 大文件压缩可能需要较长时间，请耐心等待
 - 浏览器性能和内存限制可能会影响处理大文件的能力
 
+## FFmpeg 二进制文件说明
+
+视频压缩功能依赖 FFmpeg.wasm，其二进制文件以 base64 形式存储在 `src/js/ffmpeg-base64.js` 中。
+
+如果需要更新 FFmpeg 版本或重新生成该文件，请运行：
+
+```bash
+node generate-ffmpeg-base64.js
+```
+
+此脚本会从 CDN 下载最新的 FFmpeg.wasm 核心文件并生成对应的 base64 数据。
+
 ## 协议
 
 本项目采用 [MIT License](LICENSE)
