@@ -1,6 +1,7 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import { formatBytes } from './utils.js';
+import { FFMPEG_WASM_BASE64, FFMPEG_JS_BASE64 } from './ffmpeg-base64.js';
 
 const ffmpegInstances = new Map();
 const ffmpegPool = [];
@@ -10,19 +11,25 @@ let ffmpegLoadPromise = null;
 
 async function loadFFmpegCore() {
     if (ffmpegLoadPromise) return ffmpegLoadPromise;
-    
+
     ffmpegLoadPromise = (async () => {
         const ffmpeg = new FFmpeg();
-        const baseURL = '/ffmpeg';
-        
+
+        const wasmBinary = Uint8Array.from(atob(FFMPEG_WASM_BASE64), c => c.charCodeAt(0));
+        const jsCode = atob(FFMPEG_JS_BASE64);
+        const jsBlob = new Blob([jsCode], { type: 'text/javascript' });
+        const jsURL = URL.createObjectURL(jsBlob);
+
         await ffmpeg.load({
-            coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
-            wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+            coreURL: jsURL,
+            wasmBinary: wasmBinary,
         });
-        
+
+        URL.revokeObjectURL(jsURL);
+
         return ffmpeg;
     })();
-    
+
     return ffmpegLoadPromise;
 }
 
