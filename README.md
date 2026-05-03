@@ -16,6 +16,7 @@ PPTX 媒体压缩工具是一个基于浏览器的纯前端应用，用于压缩
 ## 技术栈
 
 - **Vite**：现代化的前端构建工具
+- **Tauri**：Rust 后端的桌面应用框架
 - **FFmpeg.wasm**：浏览器端的 FFmpeg，用于视频编码压缩
 - **JSZip**：用于解析和打包 PPTX 文件
 - **Vitest**：单元测试框架
@@ -65,6 +66,10 @@ pptx_compressor/
 ├── index.html              # 主页面
 ├── package.json            # 项目配置
 ├── vite.config.js          # Vite 配置
+├── src-tauri/              # Tauri 后端配置
+│   ├── Cargo.toml          # Rust 依赖配置
+│   ├── tauri.conf.json     # Tauri 配置
+│   └── src/                # Rust 源代码
 ├── src/
 │   ├── css/
 │   │   └── style.css       # 样式文件
