@@ -135,6 +135,12 @@ export async function getImageInfo(blob, fileName) {
     }
 }
 
+const SkipReason = {
+    SVG: 'svg',
+    TOO_SMALL: 'too_small',
+    LOW_RESOLUTION: 'low_resolution'
+};
+
 export function needsCompression(file, mode) {
     const { extension, originalSize } = file;
     
@@ -142,7 +148,8 @@ export function needsCompression(file, mode) {
     if (extension === 'svg') {
         return { 
             needs: false, 
-            reason: 'SVG矢量图，跳过' 
+            reason: 'SVG矢量图，跳过',
+            skipReason: SkipReason.SVG
         };
     }
     
@@ -152,40 +159,55 @@ export function needsCompression(file, mode) {
     if (originalSize < minSize) {
         return { 
             needs: false, 
-            reason: `文件太小（${formatBytes(originalSize)}），跳过` 
+            reason: `文件太小（${formatBytes(originalSize)}），跳过`,
+            skipReason: SkipReason.TOO_SMALL
         };
     }
     
-    // 关键：提前检查图片分辨率
-    // 如果图片已经很小（长边<800），且文件大小也不大，跳过
+    // 检查图片分辨率
     if (file.width && file.height) {
         const longEdge = Math.max(file.width, file.height);
         if (longEdge < 800 && originalSize < 200 * 1024) {
             return {
                 needs: false,
-                reason: `分辨率低(${longEdge}px)，跳过`
+                reason: `分辨率低(${longEdge}px)，跳过`,
+                skipReason: SkipReason.LOW_RESOLUTION,
+                longEdge
             };
         }
+        return { 
+            needs: true, 
+            reason: '',
+            width: file.width,
+            height: file.height
+        };
     }
     
     return { needs: true, reason: '' };
 }
 
 export function getCompressionAdvice(file, mode) {
-    const { extension, originalSize } = file;
-    const minSize = mode === 'extreme' ? MIN_COMPRESS_SIZE_EXTREME : MIN_COMPRESS_SIZE_NORMAL;
+    const result = needsCompression(file, mode);
     
-    if (extension === 'svg') {
-        return 'SVG矢量图，跳过';
-    } else if (originalSize < minSize) {
-        return `文件太小，跳过`;
-    } else if (file.width && file.height) {
-        const longEdge = Math.max(file.width, file.height);
-        if (longEdge < 800 && originalSize < 200 * 1024) {
-            return `分辨率低(${longEdge}px)，跳过`;
+    if (!result.needs) {
+        switch (result.skipReason) {
+            case SkipReason.SVG:
+                return 'SVG矢量图，跳过';
+            case SkipReason.TOO_SMALL:
+                return '文件太小，跳过';
+            case SkipReason.LOW_RESOLUTION:
+                return `分辨率低(${result.longEdge}px)，跳过`;
+            default:
+                return '跳过';
         }
-        return `${file.width}x${file.height}`;
-    } else if (extension === 'png') {
+    }
+    
+    if (result.width && result.height) {
+        return `${result.width}x${result.height}`;
+    }
+    
+    const { extension } = file;
+    if (extension === 'png') {
         return 'PNG转JPEG';
     } else if (extension === 'jpg' || extension === 'jpeg') {
         return 'JPEG优化';

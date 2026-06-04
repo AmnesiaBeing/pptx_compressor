@@ -7,17 +7,25 @@
     <link rel="stylesheet" href="./src/css/style.css">
 </head>
 <body>
+    <div id="toastContainer" class="toast-container"></div>
     <div class="container">
         <header class="header">
             <h1>PPTX 媒体压缩工具</h1>
+            <div class="version-badge" id="versionBadge"></div>
         </header>
 
         <main class="main">
             <section class="file-select-section" id="fileSelectSection">
                 <div class="drop-zone" id="dropZone">
+                    <div class="drop-icons">
+                        <span class="drop-icon pptx-icon">PPTX</span>
+                        <span class="drop-icon video-icon">MP4</span>
+                        <span class="drop-icon video-icon">MOV</span>
+                    </div>
                     <p class="drop-text">拖拽 PPTX 或视频文件到此处</p>
                     <p class="or-text">或</p>
                     <button class="select-btn" id="selectBtn">选择文件</button>
+                    <p class="hint-text">支持 .pptx / .mp4 / .mov / .avi / .mkv / .wmv / .webm / .gif</p>
                     <input type="file" id="fileInput" accept=".pptx,.mp4,.mov,.avi,.mkv,.wmv,.webm,.gif" hidden>
                 </div>
             </section>
@@ -57,6 +65,8 @@
                     </div>
 
                     <button class="compress-btn" id="compressBtn">开始压缩</button>
+
+                    <div class="estimate-info" id="estimateInfo"></div>
                     
                     <div class="progress-container hidden" id="progressContainer">
                         <div class="progress-bar">
@@ -90,7 +100,16 @@
             </section>
 
             <section class="result-section hidden" id="resultSection">
-                <div class="result-summary" id="resultSummary"></div>
+                <div class="result-summary" id="resultSummary">
+                    <div class="savings-circle" id="savingsCircle">
+                        <svg viewBox="0 0 120 120">
+                            <circle class="savings-bg" cx="60" cy="60" r="52"/>
+                            <circle class="savings-fill" id="savingsFill" cx="60" cy="60" r="52"/>
+                        </svg>
+                        <div class="savings-text" id="savingsText"></div>
+                    </div>
+                    <div class="result-details-text" id="resultDetailsText"></div>
+                </div>
 
                 <div class="action-buttons">
                     <button class="download-btn" id="downloadBtn">下载压缩后的文件</button>

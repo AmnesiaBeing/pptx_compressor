@@ -1,8 +1,14 @@
 import { defineConfig } from 'vite';
 import path from 'path';
 import { copyFileSync, mkdirSync, existsSync } from 'fs';
+import { readFileSync } from 'fs';
+
+const packageJson = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -21,7 +27,9 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
   },
-  build: {},
+  build: {
+    assetsInclude: ['**/*.wasm'],
+  },
   plugins: [
     {
       name: 'copy-ffmpeg',
